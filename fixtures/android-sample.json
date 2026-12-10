@@ -1,0 +1,50 @@
+[
+  {
+    "startTime": "2024-09-14T08:30:00.000+02:00",
+    "endTime": "2024-09-14T10:10:00.000+02:00",
+    "visit": {
+      "hierarchyLevel": 0,
+      "probability": 0.98,
+      "topCandidate": {
+        "placeId": "ChIJrTLr-GyuEmsRBfy61i59si0",
+        "semanticType": "UNKNOWN",
+        "placeLocation": "geo:41.8902,12.4922"
+      }
+    }
+  },
+  {
+    "startTime": "2024-09-14T10:10:00.000+02:00",
+    "endTime": "2024-09-14T10:45:00.000+02:00",
+    "timelinePath": [
+      { "point": "41.8902°, 12.4922°", "time": "2024-09-14T10:10:00.000+02:00" },
+      { "point": "41.8950°, 12.4880°", "time": "2024-09-14T10:20:00.000+02:00" },
+      { "point": "41.9010°, 12.5017°", "time": "2024-09-14T10:45:00.000+02:00" }
+    ]
+  },
+  {
+    "startTime": "2024-09-14T14:00:00.000+02:00",
+    "endTime": "2024-09-14T16:30:00.000+02:00",
+    "visit": {
+      "hierarchyLevel": 0,
+      "probability": 0.91,
+      "topCandidate": {
+        "placeId": "ChIJhdQlZ7XGhkcR1GXiZPk0s2w",
+        "semanticType": "UNKNOWN",
+        "placeLocation": "geo:45.4642,9.1900"
+      }
+    }
+  },
+  {
+    "startTime": "2024-09-15T09:00:00.000+02:00",
+    "endTime": "2024-09-15T12:00:00.000+02:00",
+    "visit": {
+      "hierarchyLevel": 0,
+      "probability": 0.9,
+      "topCandidate": {
+        "placeId": "ChIJLU7jZClu5kcR4PcOOO6p3I0",
+        "semanticType": "UNKNOWN",
+        "placeLocation": "geo:48.8584,2.2945"
+      }
+    }
+  }
+]

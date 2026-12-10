@@ -1,0 +1,24 @@
+# dipendenze
+/node_modules
+
+# build di Next.js
+/.next/
+/out/
+/build
+next-env.d.ts
+
+# ambiente
+.env*
+!.env.example
+
+# sistema
+.DS_Store
+*.pem
+npm-debug.log*
+yarn-error.log*
+
+# TypeScript
+*.tsbuildinfo
+
+# screenshot di verifica
+/shots/
