@@ -5,7 +5,9 @@
 /.next/
 /out/
 /build
-next-env.d.ts
+
+# Vercel
+/.vercel
 
 # ambiente
 .env*
