@@ -16,6 +16,9 @@ type Props = {
   onOpenMap: (stops: Stop[]) => void;
 };
 
+/** oggetto stabile: AreaMap lo usa come dipendenza dell'effetto */
+const DAY_UNIT = { one: "giorno", many: "giorni" };
+
 function Mondo({ countries, tree, onOpenMap }: Props) {
   const [selected, setSelected] = useState<string | null>(null);
 
@@ -33,10 +36,21 @@ function Mondo({ countries, tree, onOpenMap }: Props) {
     );
   }, [tree, selectedCountry]);
 
+  // il colore della mappa cresce con i giorni passati in ogni paese
   const areas = useMemo(
-    () => countries.map((country) => ({ code: country.code, name: country.name, visits: country.stops })),
+    () => countries.map((country) => ({ code: country.code, name: country.name, visits: country.days })),
     [countries],
   );
+
+  const ranking = useMemo(
+    () =>
+      [...countries].sort(
+        (a, b) => b.days - a.days || b.stops - a.stops || a.name.localeCompare(b.name, "it"),
+      ),
+    [countries],
+  );
+
+  const maxDays = ranking.length ? Math.max(1, ranking[0].days) : 1;
 
   const continents = useMemo(
     () => new Set(countries.map((country) => country.continent)).size,
@@ -56,7 +70,7 @@ function Mondo({ countries, tree, onOpenMap }: Props) {
       <Card>
         <CardHeader
           title="Mondo esplorato"
-          hint="Tocca un paese sulla mappa o nell'elenco"
+          hint="Il colore cresce con i giorni passati in ogni paese"
           action={
             <Pill tone="brand" className="whitespace-nowrap">
               {countries.length} / {WORLD_COUNTRY_COUNT}
@@ -71,6 +85,7 @@ function Mondo({ countries, tree, onOpenMap }: Props) {
             selected={selected}
             onSelect={setSelected}
             height="clamp(250px, 46vh, 420px)"
+            unit={DAY_UNIT}
           />
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 px-1">
             <div className="flex items-center gap-1.5 text-[10.5px] text-ink-mute">
@@ -78,7 +93,7 @@ function Mondo({ countries, tree, onOpenMap }: Props) {
               {["#cde9e1", "#8bcabc", "#41a091", "#187669", "#0b4d45"].map((color) => (
                 <span key={color} className="h-2.5 w-2.5 rounded-[2px]" style={{ background: color }} />
               ))}
-              <span>più soste</span>
+              <span>più giorni</span>
             </div>
             <span className="text-[10px] text-ink-mute">Confini: Natural Earth</span>
           </div>
@@ -90,6 +105,73 @@ function Mondo({ countries, tree, onOpenMap }: Props) {
         <Mini label="Continenti" value={formatNumber(continents)} />
         <Mini label="Città" value={formatNumber(countries.reduce((sum, country) => sum + country.cities, 0))} />
       </div>
+
+      <Card>
+        <CardHeader
+          title="Classifica per giorni"
+          hint={
+            ranking.length
+              ? "Dal più alto: giorni passati in ogni paese"
+              : "Carica i dati per vedere la classifica"
+          }
+          action={
+            ranking.length ? (
+              <Pill tone="neutral" className="whitespace-nowrap">
+                max {formatNumber(maxDays)} {maxDays === 1 ? "giorno" : "giorni"}
+              </Pill>
+            ) : null
+          }
+        />
+        <div className="px-2 pb-2 pt-2">
+          {ranking.length ? (
+            <ol className="divide-y divide-ink/[0.06]">
+              {ranking.map((country, index) => (
+                <li key={country.code || country.name}>
+                  <button
+                    type="button"
+                    onClick={() => setSelected(country.name)}
+                    className={`w-full rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-sand ${
+                      selected === country.name ? "bg-sand" : ""
+                    }`}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="tabular w-5 shrink-0 text-[11px] font-medium text-ink-mute">
+                        {index + 1}
+                      </span>
+                      <Flag code={country.code} className="h-6 w-8 shrink-0" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13.5px] font-medium text-ink">
+                          {country.name}
+                        </span>
+                        <span className="block truncate text-[11px] text-ink-mute">
+                          {country.continent} · {country.cities} città ·{" "}
+                          {yearsLabel(country.first, country.last)}
+                        </span>
+                      </span>
+                      <span className="tabular shrink-0 text-[13px] font-semibold text-ink">
+                        {formatNumber(country.days)}
+                        <span className="ml-1 text-[10.5px] font-normal text-ink-mute">gg</span>
+                      </span>
+                    </div>
+                    <div className="ml-8 mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink/[0.06]">
+                      <div
+                        className="h-full rounded-full bg-brand-500"
+                        style={{ width: `${Math.max(4, (country.days / maxDays) * 100)}%` }}
+                      />
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <div className="px-3 py-8 text-center">
+              <Icon name="globe" className="mx-auto h-6 w-6 text-ink-mute" />
+              <p className="mt-2 text-[13px] text-ink-soft">Nessun paese in questo periodo</p>
+              <p className="mt-1 text-[11px] text-ink-mute">Azzera il filtro per vedere tutto lo storico</p>
+            </div>
+          )}
+        </div>
+      </Card>
 
       {selectedCountry ? (
         <Card className="animate-expand">
@@ -114,8 +196,8 @@ function Mondo({ countries, tree, onOpenMap }: Props) {
               </div>
 
               <div className="mt-3 grid grid-cols-3 gap-2">
-                <Mini label="Soste" value={formatNumber(selectedCountry.stops)} />
                 <Mini label="Giorni" value={formatNumber(selectedCountry.days)} />
+                <Mini label="Soste" value={formatNumber(selectedCountry.stops)} />
                 <Mini label="Città" value={formatNumber(selectedCountry.cities)} />
               </div>
 
@@ -156,48 +238,6 @@ function Mondo({ countries, tree, onOpenMap }: Props) {
           </div>
         </Card>
       ) : null}
-
-      <Card>
-        <CardHeader
-          title="Nazioni"
-          hint={`${formatNumber(countries.length)} paesi · ${formatNumber(continents)} ${
-            continents === 1 ? "continente" : "continenti"
-          }`}
-        />
-        <div className="px-2 pb-2 pt-2">
-          {countries.length ? (
-            <ul className="divide-y divide-ink/[0.06]">
-              {countries.map((country) => (
-                <li key={country.code || country.name}>
-                  <button
-                    type="button"
-                    onClick={() => setSelected(country.name)}
-                    className={`flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-sand ${
-                      selected === country.name ? "bg-sand" : ""
-                    }`}
-                  >
-                    <Flag code={country.code} className="h-6 w-8 shrink-0" />
-                    <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[13.5px] font-medium text-ink">{country.name}</span>
-                      <span className="block truncate text-[11px] text-ink-mute">
-                        {country.continent} · {country.cities} città · {yearsLabel(country.first, country.last)}
-                      </span>
-                    </span>
-                    <span className="tabular shrink-0 rounded-full bg-ink/[0.04] px-2 py-0.5 text-[11px] text-ink-mute">
-                      {country.stops}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <div className="px-3 py-8 text-center">
-              <Icon name="globe" className="mx-auto h-6 w-6 text-ink-mute" />
-              <p className="mt-2 text-[13px] text-ink-soft">Nessun paese in questo periodo</p>
-            </div>
-          )}
-        </div>
-      </Card>
     </div>
   );
 }

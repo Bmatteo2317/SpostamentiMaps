@@ -16,7 +16,11 @@ type Props = {
   className?: string;
   selected?: string | null;
   onSelect?: (name: string) => void;
+  /** parola usata nel suggerimento, es. giorno/giorni */
+  unit?: { one: string; many: string };
 };
+
+const DEFAULT_UNIT = { one: "sosta", many: "soste" };
 
 type LeafletApi = typeof import("leaflet");
 type AnyFeature = FeatureCollection<Geometry, Record<string, unknown>>;
@@ -40,16 +44,19 @@ const SCALE = ["#cde9e1", "#8bcabc", "#41a091", "#187669", "#0b4d45"];
 
 function fillFor(visits: number, max: number): string {
   if (!visits) return "#e7eae4";
-  const ratio = Math.log(visits + 1) / Math.log(max + 1);
+  // con un solo paese (o una sola area) il colore resta intermedio
+  const ratio = max > 1 ? Math.log(visits + 1) / Math.log(max + 1) : 0.5;
   const index = Math.min(SCALE.length - 1, 1 + Math.round(ratio * (SCALE.length - 2)));
   return SCALE[index];
 }
 
 function isDark(visits: number, max: number): boolean {
-  return visits > 0 && Math.log(visits + 1) / Math.log(max + 1) > 0.55;
+  return visits > 0 && (max > 1 ? Math.log(visits + 1) / Math.log(max + 1) : 0.5) > 0.55;
 }
 
 const WORLD_VIEW: [number, number, number] = [24, 10, 2];
+const WORLD_NORTH = 84;
+const WORLD_SOUTH = -58;
 
 function AreaMap({
   scope,
@@ -59,6 +66,7 @@ function AreaMap({
   className = "",
   selected = null,
   onSelect,
+  unit = DEFAULT_UNIT,
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletMap | null>(null);
@@ -160,8 +168,6 @@ function AreaMap({
         if (cancelled || !mapRef.current) return;
         layerRef.current?.remove();
 
-        let visited: LatLngBounds | undefined;
-
         const layer = L.geoJSON(data as unknown as GeoJsonObject, {
           style: (feature) => {
             const props = (feature?.properties ?? {}) as Record<string, unknown>;
@@ -183,15 +189,8 @@ function AreaMap({
             const name = typeof props.name === "string" ? props.name : "";
             const visits = visitsByCode.get(code.toUpperCase()) ?? visitsByName.get(areaKey(name, scope)) ?? 0;
             const strong = isDark(visits, max) || (selectedKey !== "" && areaKey(name, scope) === selectedKey);
-            if (visits > 0) {
-              const bounds = (item as unknown as { getBounds?: () => LatLngBounds }).getBounds?.();
-              if (bounds?.isValid()) {
-                if (visited) visited.extend(bounds);
-                else visited = bounds;
-              }
-            }
             item.bindTooltip(
-              `<strong>${name}</strong><br/>${visits ? `${visits} ${visits === 1 ? "sosta" : "soste"}` : "non visitato"}`,
+              `<strong>${name}</strong><br/>${visits ? `${visits} ${visits === 1 ? unit.one : unit.many}` : "non visitato"}`,
               { direction: "top", opacity: 0.95, className: strong ? "area-tip area-tip-dark" : "area-tip" },
             );
             item.on("click", () => onSelect?.(name));
@@ -202,13 +201,13 @@ function AreaMap({
         if (sourceRef.current !== source) {
           sourceRef.current = source;
           if (source === "countries") {
-            if (visited?.isValid()) {
-              const bounds = visited.pad(0.45);
-              boundsRef.current = bounds;
-              map.fitBounds(bounds, { maxZoom: 3, animate: false });
-            } else {
-              map.setView([WORLD_VIEW[0], WORLD_VIEW[1]], WORLD_VIEW[2], { animate: false });
-            }
+            // planisfero intero: i paesi visitati si vedono nel loro contesto
+            const world = L.latLngBounds(
+              [WORLD_SOUTH, -180],
+              [WORLD_NORTH, 180],
+            );
+            boundsRef.current = world;
+            map.fitBounds(world, { animate: false });
           } else {
             const bounds = layer.getBounds();
             boundsRef.current = bounds;
@@ -224,7 +223,7 @@ function AreaMap({
     return () => {
       cancelled = true;
     };
-  }, [ready, source, scope, areas, selected, onSelect]);
+  }, [ready, source, scope, areas, selected, onSelect, unit]);
 
   return (
     <div className={`relative w-full overflow-hidden rounded-xl border border-ink/10 bg-[#eef2ee] ${className}`} style={{ height }}>
