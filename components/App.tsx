@@ -9,13 +9,14 @@ import FilterBar from "./FilterBar";
 import Mondo from "./Mondo";
 import Passport from "./Passport";
 import Italia from "./Italia";
+import Report from "./Report";
 import { Icon, type IconName } from "./icons";
-import { Pill } from "./ui";
+import { Button, Pill } from "./ui";
 import { cacheGetMany, clearAllData, loadDataset, saveDataset } from "@/lib/db";
 import { geoKey } from "@/lib/geo";
 import { geocodeStops, type GeoTarget } from "@/lib/geocode";
 import { buildTree, centerOf, countLevels, filterStops, kmForDays, zoomForRadius } from "@/lib/hierarchy";
-import { localDateKey, rangeForFilter, yearsInRange, formatDate } from "@/lib/format";
+import { MONTHS, localDateKey, rangeForFilter, yearsInRange, formatDate } from "@/lib/format";
 import { parseTimeline } from "@/lib/parser";
 import { buildSampleDataset } from "@/lib/sample";
 import { countryStats } from "@/lib/world";
@@ -161,6 +162,8 @@ export default function App() {
   const [busy, setBusy] = useState<{ label: string; ratio?: number } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [geoProgress, setGeoProgress] = useState<GeoProgress | null>(null);
+  const [printing, setPrinting] = useState(false);
+  const [reportReady, setReportReady] = useState(false);
 
   // il filtro risponde subito; il ricalcolo pesante arriva subito dopo
   const deferredYear = useDeferredValue(year);
@@ -335,6 +338,28 @@ export default function App() {
     setGeoProgress((current) => (current ? { ...current, paused: next, running: !next } : current));
   }, []);
 
+  const startExport = useCallback(() => {
+    setReportReady(false);
+    setPrinting(true);
+  }, []);
+
+  const handleReportReady = useCallback(() => setReportReady(true), []);
+
+  // stampo solo quando il foglio è disegnato: il browser apre "Salva come PDF"
+  useEffect(() => {
+    if (!printing || !reportReady) return;
+    const done = () => {
+      setPrinting(false);
+      setReportReady(false);
+    };
+    const timer = window.setTimeout(() => window.print(), 80);
+    window.addEventListener("afterprint", done);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener("afterprint", done);
+    };
+  }, [printing, reportReady]);
+
   const retryGeocoding = useCallback(() => {
     if (!datasetRef.current) return;
     const missing = uniqueTargets(datasetRef.current.stops.filter((stop) => !stop.geo));
@@ -387,6 +412,12 @@ export default function App() {
 
   const years = useMemo(() => (dataset?.range ? yearsInRange(dataset.range) : []), [dataset]);
   const filterActive = year !== "all";
+
+  const filterLabel = useMemo(() => {
+    if (year === "all") return "Tutti gli anni";
+    if (month === "all") return String(year);
+    return `${MONTHS[month]} ${year}`;
+  }, [year, month]);
 
   const mapStops = useMemo(
     () =>
@@ -451,7 +482,8 @@ export default function App() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-6xl md:flex md:gap-6 md:px-6 md:py-6">
+    <>
+    <div className="app-shell mx-auto w-full max-w-6xl md:flex md:gap-6 md:px-6 md:py-6">
       <aside className="hidden w-52 shrink-0 md:block">
         <div className="sticky top-6 flex flex-col gap-6">
           <div className="flex items-center gap-2.5 px-2">
@@ -520,10 +552,23 @@ export default function App() {
             <h1 className="text-xl font-semibold tracking-tight">{TAB_TITLES[tab]}</h1>
             <p className="text-[13px] text-ink-mute">{periodLabel}</p>
           </div>
-          <Pill tone="brand" className="md:hidden">
-            <Icon name="pin" className="h-3 w-3" />
-            {counters.countries} paesi · {counters.cities} città
-          </Pill>
+          <div className="flex items-center gap-2">
+            <Pill tone="brand" className="hidden sm:inline-flex md:hidden">
+              <Icon name="pin" className="h-3 w-3" />
+              {counters.countries} paesi · {counters.cities} città
+            </Pill>
+            <Button
+              size="sm"
+              variant="secondary"
+              onClick={startExport}
+              className="shrink-0"
+              title="Riepilogo dei viaggi, da salvare come PDF"
+            >
+              <Icon name="print" className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Esporta PDF</span>
+              <span className="sm:hidden">PDF</span>
+            </Button>
+          </div>
         </header>
 
         <div className="mb-4 md:mb-5">
@@ -648,6 +693,21 @@ export default function App() {
         </div>
       </nav>
     </div>
+      {printing ? (
+        <Report
+          countries={countries}
+          tree={tree}
+          counters={counters}
+          stops={filteredStops}
+          km={km}
+          days={daysTracked}
+          periodLabel={periodLabel}
+          filterLabel={filterLabel}
+          fileName={dataset.fileName}
+          onReady={handleReportReady}
+        />
+      ) : null}
+    </>
   );
 }
 
