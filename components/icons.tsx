@@ -19,6 +19,7 @@ export type IconName =
   | "plus"
   | "arrow"
   | "passport"
+  | "print"
   | "flag";
 
 const PATHS: Record<IconName, React.ReactNode> = {
@@ -116,6 +117,14 @@ const PATHS: Record<IconName, React.ReactNode> = {
     <>
       <path d="M5 21V4" />
       <path d="M5 4h11.5l-1.6 3.6L16.5 11H5" />
+    </>
+  ),
+  print: (
+    <>
+      <path d="M7 9V4.5h10V9" />
+      <rect x="3.5" y="9" width="17" height="7" rx="2" />
+      <path d="M7 13h10v6.5H7z" />
+      <circle cx="17.5" cy="11.6" r="0.8" fill="currentColor" stroke="none" />
     </>
   ),
 };
